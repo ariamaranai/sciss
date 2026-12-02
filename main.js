@@ -15,14 +15,12 @@
           styleChanged.push(node, node.getAttribute("style"));
           let style = node.style;
           style.height = style.overflowY = "auto!important";
-
           let parentElement = node.parentElement;
           while (parentElement)
             styleChanged.push(parentElement, parentElement.getAttribute("style")),
             style = parentElement.style,
             style.height = style.overflowY = "auto!important",
             parentElement = parentElement.parentElement;
-
           node = walker.nextSibling();
         } else
           node = walker.nextNode();
@@ -65,13 +63,11 @@
         ));
       }
       (bg = root.appendChild(d.createElement("bg"))).setAttribute("style", "all:unset;position:fixed;inset:0;z-index:2147483647;width:100vw;height:100vh;backdrop-filter:brightness(.8);cursor:crosshair");
-
       let port = chrome.runtime.connect();
       port.onMessage.addListener(m => (
         scale = Math.max(Math.min(m[1], 5), .25),
         m[0] && (m[0] === 1 ? clip(0, 0, root.scrollWidth, root.scrollHeight) : clip(x, y, width, height))
       )),
-      port.onDisconnect.addListener(() => resolve());
       addEventListener("resize", onResize = () => zoom = devicePixelRatio, 1);
       bg.addEventListener("click", onClick, 1);
       bg.addEventListener("contextmenu", e => resolve(e.stopImmediatePropagation()), 1);
@@ -84,7 +80,9 @@
   let i = styleChanged.length;
   while (i) {
     let style = styleChanged[--i];
-    style ? styleChanged[--i].setAttribute("style", style) : styleChanged[--i].removeAttribute("style");
+    style
+      ? styleChanged[--i].setAttribute("style", style)
+      : styleChanged[--i].removeAttribute("style");
   }
   return result;
 })(document);
