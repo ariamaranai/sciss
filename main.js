@@ -1,5 +1,6 @@
 (async d => {
-  let bg;
+  let bg = d.createElement("bg");
+  bg.setAttribute("style", "all:unset;position:fixed;inset:0;z-index:2147483647;width:100vw;height:100vh;backdrop-filter:brightness(.8);cursor:crosshair");
   let rect = d.createElement("rc");
   let onResize;
   let onScroll;
@@ -41,6 +42,10 @@
           scale
         }
       });
+      chrome.runtime.connect().onMessage.addListener(m => (
+        scale = Math.max(Math.min(m[1], 5), .25),
+        m[0] && (m[0] === 1 ? clip(0, 0, root.scrollWidth, root.scrollHeight) : clip(x, y, width, height))
+      ))
       let onClick = e => {
         if (e.target !== bg)
           return;
@@ -56,25 +61,28 @@
         rect.style.inset = ((y = e.pageY) - bcr.y - scrollTop) + "px+0+0+" + ((x = e.pageX) - bcr.x - scrollLeft) + "px";
         rect.addEventListener("mousemove", onMouseMove);
         bg.addEventListener("mousemove", onMouseMove);
-        bg.addEventListener("click", () => clip(x, y, width, height), { capture: !0, once: !0 });
+        bg.addEventListener("click", () =>
+          clip(x, y, width, height),
+          { capture: !0, once: !0 }
+        );
         addEventListener("scroll", onScroll = () => (
           rect.style.width = Math.max(width - scrollLeft + (scrollLeft = root.scrollLeft), 1) + "px",
           rect.style.height = height = Math.max(height - scrollTop + (scrollTop = root.scrollTop), 1) + "px"
         ));
-      }
-      (bg = root.appendChild(d.createElement("bg"))).setAttribute("style", "all:unset;position:fixed;inset:0;z-index:2147483647;width:100vw;height:100vh;backdrop-filter:brightness(.8);cursor:crosshair");
-      let port = chrome.runtime.connect();
-      port.onMessage.addListener(m => (
-        scale = Math.max(Math.min(m[1], 5), .25),
-        m[0] && (m[0] === 1 ? clip(0, 0, root.scrollWidth, root.scrollHeight) : clip(x, y, width, height))
-      )),
-      addEventListener("resize", onResize = () => zoom = devicePixelRatio, 1);
-      bg.addEventListener("click", onClick, 1);
-      bg.addEventListener("contextmenu", e => resolve(e.stopImmediatePropagation()), 1);
+      };
+      addEventListener("resize", onResize = () =>
+        zoom = devicePixelRatio,
+        1
+      );
+      root.appendChild(bg).addEventListener("click", onClick, 1);
+      bg.addEventListener("contextmenu", e =>
+        resolve(e.stopImmediatePropagation()),
+        1
+      );
     });
   } catch {}
   bg.remove();
-  rect?.remove();
+  rect.remove();
   removeEventListener("resize", onResize, 1);
   onScroll && removeEventListener("scroll", onScroll);
   let i = styleChanged.length;
