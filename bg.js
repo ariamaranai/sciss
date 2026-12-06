@@ -34,7 +34,7 @@
         let filename = b.url;
         let len = filename.length;
         filename = filename.slice(
-          filename[0] === "f" ? filename[5] === ":" ? 8 : 7 : 9,
+          (new URL(filename)).protocol.length + 2,
           len - (filename[len - 1] === "/" ? 1 : 0)).replace(/[|?":/<>*\\]/g, "_"
         ) + ".png";
       })
