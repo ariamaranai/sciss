@@ -19,6 +19,7 @@
     "debugger",
     "downloads",
     "scripting",
+    "userScripts",
     "tabs"
   ],
   "host_permissions": [
