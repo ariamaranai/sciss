@@ -1,63 +1,54 @@
 (d => {
   let root = d.fullscreenElement;
-  if (root && root instanceof HTMLMediaElement)
-    return;
-  else
+  if (root) {
+    if (root instanceof HTMLMediaElement)
+      return;
+  } else
     root = d.documentElement;
   let bg = d.createElement("bg");
-  bg.setAttribute("style", "all:unset;position:fixed;inset:0;z-index:2147483647;width:100vw;height:100vh;backdrop-filter:brightness(.8);cursor:crosshair");
+  bg.setAttribute("style", "position:fixed;inset:0;z-index:2147483647;width:200vw;height:100vh;backdrop-filter:brightness(.8);cursor:crosshair");
   let rect = d.createElement("rc");
   let onResize;
   let onScroll;
-  let styleChanged = [];
   return new Promise(resolve => {
-    let walker = d.createTreeWalker(root, 1);
-    let node = walker.currentNode;
-    while (node) {
-      let overflowY = getComputedStyle(node).overflowY;
-      if (overflowY === "auto" || overflowY === "scroll") {
-        styleChanged.push(node, node.getAttribute("style"));
-        let style = node.style;
-        style.height = style.overflowY = "auto!important";
-        let parentElement = node.parentElement;
-        while (parentElement)
-          styleChanged.push(parentElement, parentElement.getAttribute("style")),
-          style = parentElement.style,
-          style.height = style.overflowY = "auto!important",
-          parentElement = parentElement.parentElement;
-        node = walker.nextSibling();
-      } else
-        node = walker.nextNode();
-    }
+    let _resolve = v => (
+      rect.remove(),
+      bg.remove(),
+      removeEventListener("resize", onResize, 1),
+      onScroll && removeEventListener("scroll", onScroll),
+      resolve(v)
+    );
     let x = root.scrollLeft;
     let y = root.scrollTop;
     let width = innerWidth;
     let height = innerHeight;
     let zoom = devicePixelRatio;
     let scale = 1;
-    let clip = (a, b, c, d) => resolve({
-      captureBeyondViewport: !0,
-      clip: {
-        x: a * zoom,
-        y: b * zoom,
-        width: c * zoom,
-        height: d * zoom,
-        scale
-      }
-    });
     chrome.runtime.connect().onMessage.addListener(m => (
       scale = Math.max(Math.min(m[1], 5), .25),
       m[0] && (
-        m[0] === 1 ?
-          clip(0, 0, root.scrollWidth, root.scrollHeight) :
-          clip(x, y, width, height)
+        m[0] === 1 && (
+          x = y = 0,
+          width = root.scrollWidth,
+          height = root.scrollHeight
+        ),
+        _resolve({
+          captureBeyondViewport: !0,
+          clip: {
+            x: x * zoom,
+            y: y * zoom,
+            width: width * zoom,
+            height: height * zoom,
+            scale
+          }
+        })
       )
     ));
     let onClick = e => {
       if (e.target !== bg)
         return;
       removeEventListener("click", onClick, 1);
-      root.appendChild(rect).setAttribute("style", "all:unset;width:0;height:0;position:absolute;inset:0;z-index:2147483647;box-sizing:border-box;border:dashed#fff+1px;backdrop-filter:brightness(1.2);cursor:crosshair");
+      root.appendChild(rect).setAttribute("style", "width:0;height:0;position:absolute;inset:0;z-index:2147483647;box-sizing:border-box;border:dashed#fff+1px;backdrop-filter:brightness(1.2);cursor:crosshair");
       let scrollLeft = root.scrollLeft;
       let scrollTop = root.scrollTop;
       let bcr = rect.getBoundingClientRect();
@@ -69,7 +60,16 @@
       rect.addEventListener("mousemove", onMouseMove);
       addEventListener("mousemove", onMouseMove);
       addEventListener("click", () =>
-        clip(x, y, width, height),
+        _resolve({
+          captureBeyondViewport: !0,
+          clip: {
+            x: x * zoom,
+            y: y * zoom,
+            width: width * zoom,
+            height: height * zoom,
+            scale
+          }
+        }),
         { capture: !0, once: !0 }
       );
       addEventListener("scroll", onScroll = () => (
@@ -80,25 +80,12 @@
     addEventListener("resize", onResize = () =>
       zoom = devicePixelRatio,
       1
-    );  
+    );
     root.appendChild(bg).addEventListener("click", onClick, 1);
-    let exit = e => resolve(e.stopImmediatePropagation());
+    let exit = e => _resolve(e.stopImmediatePropagation());
     bg.addEventListener("contextmenu", exit, 1);
     addEventListener("fullscreenchange", exit, 1);
-  }).then(result => (
-    setTimeout(() => {
-      bg.remove();
-      rect.remove();
-      removeEventListener("resize", onResize, 1);
-      onScroll && removeEventListener("scroll", onScroll);
-      let i = styleChanged.length;
-      while (i) {
-        let style = styleChanged[--i];
-        style
-        ? styleChanged[--i].setAttribute("style", style)
-        : styleChanged[--i].removeAttribute("style");
-      }
-    }),
+  }).then(result =>
     result
-  ));  
+  );
 })(document);

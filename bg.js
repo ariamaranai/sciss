@@ -1,5 +1,5 @@
 {
-  let { action, commands, debugger: _debugger, downloads, contextMenus, runtime, scripting, tabs } = chrome;
+  let { action, commands, debugger: _debugger, downloads, contextMenus, runtime, scripting, tabs, userScripts } = chrome;
   let tabId;
   let target;
   onunhandledrejection = e => (
@@ -12,11 +12,16 @@
       tabId = target = 0
     )
   );
-  let f = async (a, b) => (
-    action.setPopup({ popup: "popup.htm" }),
+  let f = async (a, b) => {
+    userScripts.configureWorld({ messaging: !0 });
+    action.setPopup({ popup: "popup.htm" });
     (tabId = (b ||= a).id) < 0 &&
-    (tabId = (await tabs.query({ active: !0, currentWindow: !0 }))[0].id),
-    action.openPopup(() => {
+    (tabId = (await tabs.query({ active: !0, currentWindow: !0 }))[0].id);
+    action.openPopup(() => (
+      userScripts.execute({
+        target: { tabId, allFrames: !0 },
+        js: [{ file: "style.js" }]
+      }),
       scripting.executeScript({
         target,
         files: ["main.js"]
@@ -24,13 +29,14 @@
         let result = results[0].result;
         if (!result)
           return onunhandledrejection();
-        _debugger.sendCommand(target, "Page.captureScreenshot", result, e =>
+        _debugger.sendCommand(target, "Page.captureScreenshot", result, e => (
           downloads.download({
             url: "data:image/png;base64," + e.data,
             filename,
             saveAs: !0
-          }, onunhandledrejection)
-        );
+          }, onunhandledrejection),
+          port.disconnect()
+        ));
         let filename = b.url;
         let len = filename.length;
         filename = filename.slice(
@@ -38,11 +44,13 @@
           len - (filename[len - 1] === "/" ? 1 : 0)).replace(/[|?":/<>*\\]/g, "_"
         ) + ".png";
       })
-    }),
-    action.disable(tabId),
-    _debugger.attach(target = { tabId }, "1.3"),
-    _debugger.sendCommand(target, "Emulation.setScrollbarsHidden", { hidden: !0 })
-  );
+    )),
+    action.disable(tabId);
+    _debugger.attach(target = { tabId }, "1.3");
+    _debugger.sendCommand(target, "Emulation.setScrollbarsHidden", { hidden: !0 });
+    let port;
+    runtime.onUserScriptConnect.addListener(p => port = p);
+  };
   action.onClicked.addListener(f);
   contextMenus.onClicked.addListener(f);
   commands.onCommand.addListener(f);
