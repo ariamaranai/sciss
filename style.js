@@ -1,11 +1,10 @@
 L: {
   let d = document;
-  debugger;
   let root = d.fullscreenElement;
-  if (root) {
+  if (root)
     if (root instanceof HTMLMediaElement)
       break L;
-  } else
+  else
     root = d.documentElement;
   let styleChanged = [];
   let port = chrome.runtime.connect();
